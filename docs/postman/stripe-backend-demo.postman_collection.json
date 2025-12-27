@@ -1,0 +1,773 @@
+{
+	"info": {
+		"_postman_id": "stripe-backend-demo-collection",
+		"name": "Stripe Backend Demo API",
+		"description": "Collection for testing Stripe payment integration. This API serves as a development mock for frontend teams to test payment flows including card payments, 3D Secure authentication, and bank transfers.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:3000",
+			"type": "string"
+		},
+		{
+			"key": "customerId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "paymentMethodId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "paymentIntentId",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Health & Product",
+			"description": "Health check and product information endpoints",
+			"item": [
+				{
+					"name": "GET Health Check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/health",
+							"host": ["{{baseUrl}}"],
+							"path": ["health"]
+						},
+						"description": "Verify that the API is running and healthy"
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response has status ok', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.status).to.eql('ok');",
+									"    pm.expect(jsonData.service).to.eql('stripe-backend-demo');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "GET Product Info",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/product",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "product"]
+						},
+						"description": "Get the hardcoded product information (Therapy Session)"
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response has product info', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.product.name).to.eql('Therapy Session');",
+									"    pm.expect(jsonData.product.prices.mxn.amount).to.eql(43500);",
+									"    pm.expect(jsonData.product.prices.usd.amount).to.eql(2300);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Customers",
+			"description": "Customer management endpoints",
+			"item": [
+				{
+					"name": "POST Create Customer",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"test@example.com\",\n  \"name\": \"Test Customer\",\n  \"metadata\": {\n    \"source\": \"postman-test\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/customers",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "customers"]
+						},
+						"description": "Create a new Stripe customer. The customer ID will be saved to the collection variable for use in subsequent requests."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response has customer data', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.customer.id).to.match(/^cus_/);",
+									"});",
+									"",
+									"// Save customerId to collection variable",
+									"var jsonData = pm.response.json();",
+									"if (jsonData.success && jsonData.customer && jsonData.customer.id) {",
+									"    pm.collectionVariables.set('customerId', jsonData.customer.id);",
+									"    console.log('Saved customerId:', jsonData.customer.id);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "GET Get Customer",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/customers/{{customerId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "customers", "{{customerId}}"]
+						},
+						"description": "Retrieve details for a specific customer. Requires a valid customerId in the collection variables."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response has customer data', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.customer.id).to.eql(pm.collectionVariables.get('customerId'));",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Payment Methods",
+			"description": "Payment method management endpoints",
+			"item": [
+				{
+					"name": "POST Create Payment Method (Success Card)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"type\": \"card\",\n  \"card\": {\n    \"number\": \"4242424242424242\",\n    \"exp_month\": 12,\n    \"exp_year\": 2026,\n    \"cvc\": \"123\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/customers/{{customerId}}/payment-methods",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "customers", "{{customerId}}", "payment-methods"]
+						},
+						"description": "Attach a payment method with the success test card (4242424242424242). This card will always succeed."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response has payment method data', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.paymentMethod.id).to.match(/^pm_/);",
+									"    pm.expect(jsonData.paymentMethod.card.last4).to.eql('4242');",
+									"});",
+									"",
+									"// Save paymentMethodId to collection variable",
+									"var jsonData = pm.response.json();",
+									"if (jsonData.success && jsonData.paymentMethod && jsonData.paymentMethod.id) {",
+									"    pm.collectionVariables.set('paymentMethodId', jsonData.paymentMethod.id);",
+									"    console.log('Saved paymentMethodId:', jsonData.paymentMethod.id);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "POST Create Payment Method (3D Secure Card)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"type\": \"card\",\n  \"card\": {\n    \"number\": \"4000002500003155\",\n    \"exp_month\": 12,\n    \"exp_year\": 2026,\n    \"cvc\": \"123\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/customers/{{customerId}}/payment-methods",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "customers", "{{customerId}}", "payment-methods"]
+						},
+						"description": "Attach a payment method with a 3D Secure test card (4000002500003155). This card requires authentication on all transactions."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response has payment method data', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.paymentMethod.id).to.match(/^pm_/);",
+									"    pm.expect(jsonData.paymentMethod.card.last4).to.eql('3155');",
+									"});",
+									"",
+									"// Optionally save for 3DS testing",
+									"var jsonData = pm.response.json();",
+									"if (jsonData.success && jsonData.paymentMethod && jsonData.paymentMethod.id) {",
+									"    pm.collectionVariables.set('paymentMethodId3DS', jsonData.paymentMethod.id);",
+									"    console.log('Saved 3DS paymentMethodId:', jsonData.paymentMethod.id);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "POST Create Payment Method (Declined Card)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"type\": \"card\",\n  \"card\": {\n    \"number\": \"4000000000000002\",\n    \"exp_month\": 12,\n    \"exp_year\": 2026,\n    \"cvc\": \"123\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/customers/{{customerId}}/payment-methods",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "customers", "{{customerId}}", "payment-methods"]
+						},
+						"description": "Attach a payment method with a declined test card (4000000000000002). This card will be declined when used for payment."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response has payment method data', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.paymentMethod.id).to.match(/^pm_/);",
+									"    pm.expect(jsonData.paymentMethod.card.last4).to.eql('0002');",
+									"});",
+									"",
+									"// Save for declined testing",
+									"var jsonData = pm.response.json();",
+									"if (jsonData.success && jsonData.paymentMethod && jsonData.paymentMethod.id) {",
+									"    pm.collectionVariables.set('paymentMethodIdDeclined', jsonData.paymentMethod.id);",
+									"    console.log('Saved declined paymentMethodId:', jsonData.paymentMethod.id);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "POST Create Payment Method (Insufficient Funds)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"type\": \"card\",\n  \"card\": {\n    \"number\": \"4000000000009995\",\n    \"exp_month\": 12,\n    \"exp_year\": 2026,\n    \"cvc\": \"123\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/customers/{{customerId}}/payment-methods",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "customers", "{{customerId}}", "payment-methods"]
+						},
+						"description": "Attach a payment method with insufficient funds test card (4000000000009995). This card will be declined due to insufficient funds."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response has payment method data', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.paymentMethod.id).to.match(/^pm_/);",
+									"    pm.expect(jsonData.paymentMethod.card.last4).to.eql('9995');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "POST Create Payment Method (Expired Card)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"type\": \"card\",\n  \"card\": {\n    \"number\": \"4000000000000069\",\n    \"exp_month\": 12,\n    \"exp_year\": 2026,\n    \"cvc\": \"123\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/customers/{{customerId}}/payment-methods",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "customers", "{{customerId}}", "payment-methods"]
+						},
+						"description": "Attach a payment method with expired card test number (4000000000000069). This card will be declined as expired."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response has payment method data', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.paymentMethod.id).to.match(/^pm_/);",
+									"    pm.expect(jsonData.paymentMethod.card.last4).to.eql('0069');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "GET List Payment Methods",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/customers/{{customerId}}/payment-methods",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "customers", "{{customerId}}", "payment-methods"]
+						},
+						"description": "List all payment methods attached to a customer"
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response has payment methods array', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.paymentMethods).to.be.an('array');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "POST Create Setup Intent",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"customerId\": \"{{customerId}}\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/payment-methods/create-setup-intent",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "payment-methods", "create-setup-intent"]
+						},
+						"description": "Create a SetupIntent for secure client-side payment method collection. This is the recommended approach for production."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response has setup intent data', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.setupIntent.id).to.match(/^seti_/);",
+									"    pm.expect(jsonData.setupIntent.client_secret).to.include('_secret_');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Card Payments",
+			"description": "Card payment processing endpoints",
+			"item": [
+				{
+					"name": "POST Process Card Payment (MXN)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"paymentMethodId\": \"{{paymentMethodId}}\",\n  \"currency\": \"mxn\",\n  \"description\": \"Therapy Session Payment - Test\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/payments/card",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "payments", "card"]
+						},
+						"description": "Process a card payment in MXN currency. Uses the paymentMethodId saved from creating a payment method."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"var jsonData = pm.response.json();",
+									"",
+									"pm.test('Response has payment data', function () {",
+									"    pm.expect(jsonData.payment).to.exist;",
+									"    pm.expect(jsonData.payment.id).to.match(/^pi_/);",
+									"});",
+									"",
+									"// Save paymentIntentId to collection variable",
+									"if (jsonData.payment && jsonData.payment.id) {",
+									"    pm.collectionVariables.set('paymentIntentId', jsonData.payment.id);",
+									"    console.log('Saved paymentIntentId:', jsonData.payment.id);",
+									"}",
+									"",
+									"// Check if succeeded or requires action",
+									"if (jsonData.success && jsonData.payment.status === 'succeeded') {",
+									"    pm.test('Payment succeeded', function () {",
+									"        pm.expect(jsonData.payment.status).to.eql('succeeded');",
+									"        pm.expect(jsonData.payment.amount).to.eql(43500);",
+									"        pm.expect(jsonData.payment.currency).to.eql('mxn');",
+									"    });",
+									"} else if (jsonData.requiresAction) {",
+									"    pm.test('Payment requires 3D Secure', function () {",
+									"        pm.expect(jsonData.payment.status).to.eql('requires_action');",
+									"        pm.expect(jsonData.payment.clientSecret).to.exist;",
+									"    });",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "POST Process Card Payment (USD)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"paymentMethodId\": \"{{paymentMethodId}}\",\n  \"currency\": \"usd\",\n  \"description\": \"Therapy Session Payment - Test USD\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/payments/card",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "payments", "card"]
+						},
+						"description": "Process a card payment in USD currency."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"var jsonData = pm.response.json();",
+									"",
+									"pm.test('Response has payment data', function () {",
+									"    pm.expect(jsonData.payment).to.exist;",
+									"    pm.expect(jsonData.payment.id).to.match(/^pi_/);",
+									"});",
+									"",
+									"if (jsonData.success && jsonData.payment.status === 'succeeded') {",
+									"    pm.test('Payment succeeded in USD', function () {",
+									"        pm.expect(jsonData.payment.status).to.eql('succeeded');",
+									"        pm.expect(jsonData.payment.amount).to.eql(2300);",
+									"        pm.expect(jsonData.payment.currency).to.eql('usd');",
+									"    });",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "POST Confirm Card Payment (after 3D Secure)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"paymentIntentId\": \"{{paymentIntentId}}\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/payments/card/confirm",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "payments", "card", "confirm"]
+						},
+						"description": "Confirm a payment after 3D Secure authentication has been completed on the frontend."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Payment confirmed', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.payment.id).to.match(/^pi_/);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Bank Transfer",
+			"description": "Bank transfer payment endpoints (SPEI/ACH)",
+			"item": [
+				{
+					"name": "POST Create Bank Transfer Payment",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"currency\": \"mxn\",\n  \"description\": \"Therapy Session Payment - Bank Transfer\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/payments/bank-transfer",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "payments", "bank-transfer"]
+						},
+						"description": "Create a bank transfer payment. Returns transfer instructions (CLABE, reference, etc.) that the customer uses to complete the payment."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response has bank transfer instructions', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.payment.id).to.match(/^pi_/);",
+									"    pm.expect(jsonData.payment.status).to.eql('requires_action');",
+									"    pm.expect(jsonData.payment.nextAction.type).to.eql('display_bank_transfer_instructions');",
+									"});",
+									"",
+									"// Save paymentIntentId for simulating success",
+									"var jsonData = pm.response.json();",
+									"if (jsonData.success && jsonData.payment && jsonData.payment.id) {",
+									"    pm.collectionVariables.set('paymentIntentId', jsonData.payment.id);",
+									"    console.log('Saved bank transfer paymentIntentId:', jsonData.payment.id);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "POST Simulate Bank Transfer Success",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"paymentIntentId\": \"{{paymentIntentId}}\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/payments/bank-transfer/simulate-success",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "payments", "bank-transfer", "simulate-success"]
+						},
+						"description": "Simulate a successful bank transfer (TEST MODE ONLY). This simulates the bank transfer being received."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Bank transfer succeeded', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.success).to.be.true;",
+									"    pm.expect(jsonData.payment.status).to.eql('succeeded');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

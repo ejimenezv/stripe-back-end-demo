@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  stripe-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: stripe-backend-demo
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+# Development override example:
+# Create a docker-compose.override.yml with:
+#
+# version: '3.8'
+# services:
+#   stripe-api:
+#     build:
+#       target: builder
+#     environment:
+#       - NODE_ENV=development
+#     volumes:
+#       - ./src:/app/src:ro
+#     command: ["node", "--watch", "src/index.js"]
